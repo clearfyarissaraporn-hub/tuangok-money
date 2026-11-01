@@ -2202,7 +2202,7 @@ document.addEventListener('change',e=>{const id=e.target.id;if(id!=='scanIn'&&id
 /* Claude path: force mode on results too */
 {const old=readSlips;readSlips=async function(files){const r=await old(files);r.items=r.items.map(x=>{if(/_balance$/.test(x.type))return x;const p=forceMode({...x});return p});return r}}
 /* ========== save indicator + in-app version update ========== */
-const APP_V=26;
+const APP_V=27;
 {const h=$('.top-in');if(h&&!$('#saveBtn'))$('#bell').insertAdjacentHTML('beforebegin',`<button class="savebtn" id="saveBtn" data-act="saveInfo" aria-label="สถานะการบันทึก"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg><i id="saveDot"></i></button>`)}
 let lastSave=Date.now(),saveFlash;
 function markSaved(){lastSave=Date.now();const b=$('#saveBtn');if(!b)return;b.classList.remove('saved');void b.offsetWidth;b.classList.add('saved');clearTimeout(saveFlash);saveFlash=setTimeout(()=>b.classList.remove('saved'),1600);updSaveDot()}
@@ -2472,6 +2472,71 @@ function dayGroupsHTML(){const tx=S.monthTx||[];
   const k=h.indexOf('<!--slipEnd-->');const sec=dayGroupsHTML();
   return k>=0?h.slice(0,k)+sec+h.slice(k):h+sec}}
 Object.assign(A,{dayMore:()=>{S.dayMore=!S.dayMore;render()},dailyCal:()=>{S.tab='list';S.sub.list='daily';window.scrollTo(0,0);render()}});
+/* v27: อ่านสลิปเงินเดือนแบบแยกบรรทัด (ไทย+อังกฤษ) — เงินได้ = รายรับ, เงินหัก = รายจ่าย, เช็กกับ TOTAL / NET PAY */
+const PS_KEYS=[
+ // [key, type, cat, label, regex]
+ ['tinc',null,null,'TOTAL INCOME',/TOTAL\s*INCOME|TOTAL\s*EARNINGS?|GROSS\s*PAY|รวมเงินได้|รวมรายได้/i],
+ ['tded',null,null,'TOTAL DEDUCTION',/TOTAL\s*DEDUCTIONS?|รวมเงินหัก|รวมรายการหัก|รวมหัก/i],
+ ['net',null,null,'NET PAY',/NET\s*PAY|NET\s*INCOME|NET\s*SALARY|เงินได้สุทธิ|รับสุทธิ|ยอดสุทธิ|เงินโอนสุทธิ/i],
+ ['sal','in','salary','เงินเดือน',/BASIC\s*SALARY|SALARY\s*\/?\s*WAGE|เงินเดือน\s*\/\s*ค่าจ้าง\s*-|อัตราเงินเดือน|เงินเดือน(?=\s*[-–:]?\s*[\d,]+\.\d\d)/i],
+ ['fix','in','salary','เงินได้ประจำ',/FIXED\s*INCOME|เงินได้ประจำ/i],
+ ['pos','in','salary','ค่าตำแหน่ง/ค่าวิชาชีพ',/POSITION\s*ALLOWANCE|PROFESSIONAL\s*ALLOWANCE|ค่าตำแหน่ง|ค่าวิชาชีพ|เงินประจำตำแหน่ง/i],
+ ['col','in','salary','ค่าครองชีพ/เบี้ยเลี้ยง',/COST\s*OF\s*LIVING|ALLOWANCE(?!\s*-?\s*POSITION)|ค่าครองชีพ|เบี้ยเลี้ยง|ค่าอาหาร|ค่าเดินทาง|ค่าน้ำมัน/i],
+ ['ot','in','shift','ค่าล่วงเวลา (OT)',/OVER\s*TIME|ค่าล่วงเวลา|\(OT\)|\bOT\s*[-:]/i],
+ ['shf','in','shift','ค่าเวร',/SHIFT|ON[\s-]*CALL|ค่าเวร|ค่าอยู่เวร|ค่าเข้าเวร/i],
+ ['oth','in','bonus','เงินได้อื่นๆ',/OTHER\s*INCOME|OTHER\s*EARNINGS?|เงินได้อื่น/i],
+ ['bon','in','bonus','โบนัส/คอมมิชชั่น',/BONUS|INCENTIVE|COMMISSION|โบนัส|คอมมิชชั่น|ค่าคอม|เงินรางวัล/i],
+ ['pvd','out','pvd','กองทุนสำรองเลี้ยงชีพ',/PROVIDENT\s*FUND|\bPVD\b|กองทุนสำรองเลี้ยงชีพ|กองทุนสํารองเลี้ยงชีพ/i],
+ ['sso','out','sso','ประกันสังคม',/SOCIAL\s*SECURITY|\bSSO\b|ประกันสังคม/i],
+ ['tax','out','tax','ภาษีหัก ณ ที่จ่าย',/(?<!YTD\s{0,3})\bTAX\b|WITHHOLDING|ภาษี/i],
+ ['loan','out','loan','เงินกู้/ผ่อน',/LOAN|เงินกู้|ผ่อนชำระ|กยศ/i],
+ ['coop','out','loan','สหกรณ์',/CO-?\s*OPERATIVE|สหกรณ์/i],
+ ['wel','out','other','กองทุนสงเคราะห์/สวัสดิการ',/WELFARE\s*FUND|กองทุนสงเคราะห์|ค่าสวัสดิการ/i],
+ ['late','out','fee','หักขาด/ลา/มาสาย',/\bABSENT\b|\bLATE\b|ขาดงาน|มาสาย|หักลา/i],
+ ['odd','out','other','เงินหักอื่นๆ',/OTHER\s*DEDUCTIONS?|เงินหักอื่น|หักอื่นๆ/i]];
+const PS_DET=/PAY\s*SLIP|PAYSLIP|ใบแจ้ง(?:การ)?(?:จ่าย)?เงินเดือน|สลิปเงินเดือน|NET\s*PAY|TOTAL\s*DEDUCTION|เงินได้สุทธิ|รายการหัก|เงินหัก/i;
+const psNum=s=>{s=s.replace(/\s/g,'');const m=s.match(/^(.*)[.,](\d{2})$/);return m?parseFloat(m[1].replace(/[.,]/g,'')+'.'+m[2]):NaN};
+function parsePayslip(raw){let t=String(raw||'').replace(/[๐-๙]/g,c=>'๐๑๒๓๔๕๖๗๘๙'.indexOf(c));
+  const cut=t.search(/สะสมรายปี|\(YTD\)|YTD\s*INCOME|รายได้สะสม|ยอดสะสม|EMPLOYER\s*CONTRIBUTION|นายจ้างสมทบ/i);if(cut>0)t=t.slice(0,cut);
+  // ตัวเลขเงิน (มีทศนิยม 2 ตำแหน่ง) ที่ไม่ใช่ วัน/ชั่วโมง
+  const nums=[];const re=/(\d{1,3}(?:[,.]\d{3})+|\d+)[.,]\d{2}(?!\d)/g;let m;
+  while((m=re.exec(t))){const after=t.slice(re.lastIndex,re.lastIndex+14);if(/^\s*(วัน|DAYS?|ชั่วโมง|ชม|HOURS?|\d{0,2}\s*\(DAYS|%)/i.test(after))continue;const v=psNum(m[0]);if(isFinite(v))nums.push({i:m.index,v,used:false})}
+  // หาตำแหน่งหัวข้อ (ใช้ตัวสุดท้ายของแต่ละหัวข้อ)
+  const hits=[];PS_KEYS.forEach(k=>{const g=new RegExp(k[4].source,'gi');let x,last=null;while((x=g.exec(t))){last={k,i:x.index,e:x.index+x[0].length};if(!x[0].length)g.lastIndex++}if(last)hits.push(last)});
+  // หัวข้อที่ซ้อนทับกัน (เช่น "ค่าเดินทาง" อยู่ใน label อื่น) เก็บอันที่เจอก่อน
+  hits.sort((a,b)=>a.i-b.i);const H=[];hits.forEach(h=>{if(!H.some(o=>h.i<o.e&&o.i<h.e))H.push(h)});
+  const out={};H.forEach(h=>{const n=nums.find(n=>!n.used&&n.i>=h.e&&n.i-h.e<400);if(n){n.used=true;out[h.k[0]]={k:h.k,v:n.v}}});
+  let date=null;const dm=t.match(/(?:PAYMENT\s*DATE|PAY\s*DATE|วันที่จ่าย|วันที่โอน|วันที่เข้าบัญชี)\s*:?\s*(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/i);
+  if(dm){let y=+dm[3];if(y<100)y+=y>60?1957:2000;if(y>2400)y-=543;const d=new Date(y,+dm[2]-1,+dm[1]);if(!isNaN(d))date=ymd(d)}
+  const items=Object.values(out).filter(o=>o.k[1]&&o.v>0).sort((a,b)=>(a.k[1]==='in'?0:1)-(b.k[1]==='in'?0:1)).map(o=>({on:true,type:o.k[1],cat:o.k[2],amount:Math.round(o.v*100)/100,label:o.k[3]+' (สลิปเงินเดือน)',date:date||todayStr()}));
+  const inc=sum(items.filter(r=>r.type==='in'),r=>r.amount),ded=sum(items.filter(r=>r.type==='out'),r=>r.amount);
+  const T={inc:out.tinc?.v||0,ded:out.tded?.v||0,net:out.net?.v||0};
+  // เติมส่วนต่างให้ยอดตรงกับสลิป (ให้ผู้ใช้ตรวจ)
+  if(T.inc&&T.inc-inc>0.5)items.push({on:true,type:'in',cat:'bonus',amount:Math.round((T.inc-inc)*100)/100,label:'ส่วนต่างเงินได้ (อ่านหัวข้อไม่ครบ ตรวจหมวด)',date:date||todayStr(),gap:1});
+  if(T.ded&&T.ded-ded>0.5)items.push({on:true,type:'out',cat:'other',amount:Math.round((T.ded-ded)*100)/100,label:'ส่วนต่างเงินหัก (อ่านหัวข้อไม่ครบ ตรวจหมวด)',date:date||todayStr(),gap:1});
+  const I2=sum(items.filter(r=>r.type==='in'),r=>r.amount),D2=sum(items.filter(r=>r.type==='out'),r=>r.amount);
+  const okI=T.inc&&Math.abs(T.inc-inc)<0.6,okD=T.ded&&Math.abs(T.ded-ded)<0.6,okN=T.net&&Math.abs(T.net-(I2-D2))<0.6;
+  const score=items.filter(r=>!r.gap).length+(okI?6:0)+(okD?6:0)+(okN?4:0)+(date?1:0);
+  return{items,T,inc:I2,ded:D2,okI,okD,okN,date,score}}
+function isPayslip(raw){const t=String(raw||'');if(!PS_DET.test(t))return false;let n=0;PS_KEYS.forEach(k=>{if(k[1]&&k[4].test(t))n++});return n>=2}
+let PS_NOTE=[];
+ocrSlips=(function(base){return async function(files,append){PS_NOTE=[];await base(files,append);
+  const idx=RV.map((r,i)=>[r,i]).filter(([r])=>r.raw!==undefined&&!r.ps&&isPayslip(r.raw));if(!idx.length)return;
+  const st=$('#rvStatus');if(st)st.textContent='พบสลิปเงินเดือน กำลังแยกเงินได้/เงินหัก…';
+  for(const[r] of idx.reverse()){const texts=String(r.raw).split(/\n--- อ่านรอบ 2 ---\n/);
+    try{if(window.Tesseract&&r.file){const w=await getEngWorker(window.Tesseract);for(const img of [await prepImage(r.file),r.file]){const{data}=await w.recognize(img);texts.push(data.text||'');const p=parsePayslip(data.text);if(p.okI&&p.okD)break}}}catch(e){}
+    // รวมข้อความทุกรอบเพื่อให้หัวข้อไทยจับคู่กับตัวเลขที่อ่านแม่นจากรอบอังกฤษ
+    const cands=texts.map(parsePayslip);let best=cands.sort((a,b)=>b.score-a.score)[0];
+    if(!best||!best.items.length)continue;
+    const rows=best.items.map(x=>({...x,ps:1,raw:r.raw,file:r.file}));const at=RV.indexOf(r);RV.splice(at,1,...rows);
+    PS_NOTE.push({doc_type:'payslip',title:`สลิปเงินเดือน · เงินได้ ${baht(best.inc)} · หัก ${baht(best.ded)} · สุทธิ ${baht(best.inc-best.ded)}`,
+      note:best.T.net?(best.okN?`ตรงกับ NET PAY บนสลิป ${baht(best.T.net)} ✓`:`ยอดสุทธิบนสลิป ${baht(best.T.net)} ยังไม่ตรง ตรวจตัวเลขก่อนบันทึก`):'ตรวจยอดแต่ละบรรทัดก่อนบันทึก'})}
+  await markDups();if(st)st.textContent='';
+  drawReview([...PS_NOTE,{doc_type:'other',title:'อ่านรูปแล้ว',note:'เงินได้ลงเป็นรายรับ · เงินหัก (ภาษี ประกันสังคม กองทุน เงินกู้) ลงเป็นรายจ่าย · ไม่นับยอดสะสม YTD และเงินสมทบนายจ้าง'}])}})(ocrSlips);
+/* AI อ่านรูป (ในแอป Claude): ย้ำกฎสลิปเงินเดือน */
+{const old=slipPrompt;slipPrompt=function(){return old()+`\nสลิปเงินเดือน (แม้ผู้ใช้กดสแกนรายรับหรือรายจ่าย): ลงทุกบรรทัดของ "เงินได้" เป็น type in และทุกบรรทัดของ "เงินหัก" เป็น type out ห้ามรวมเป็นบรรทัดเดียว ห้ามลงยอด NET PAY เป็นรายการ อ่านทั้งชื่อหัวข้อภาษาไทยและอังกฤษ เงินได้ประจำ/FIXED INCOME=salary, OTHER INCOME=bonus, LOAN (EXTERNAL)/เงินกู้ภายนอก/สหกรณ์=loan, label ไม่ต้องใส่เลขบัญชีหรือรหัสพนักงาน`}}
+/* ไม่ให้โหมดสแกนบังคับประเภทของรายการสลิปเงินเดือน */
+{const old=forceMode;forceMode=function(p){if(p&&p.ps)return p;return old(p)}}
 </script>
 <script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body></html>
