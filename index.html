@@ -393,6 +393,7 @@ pre.shmsg{white-space:pre-wrap;font-family:inherit;font-size:13px;margin:0}
 @media (max-width:420px){.gauge-card{grid-template-columns:120px 1fr}.gauge svg{width:120px;height:120px}}
 .choice{display:grid;gap:3px;text-align:left;border:1px solid rgba(255,170,240,.3);background:rgba(0,0,0,.2);color:var(--ink);border-radius:14px;padding:12px 14px;cursor:pointer;font:inherit}.choice b{font-size:15px}.choice span{font-size:12.5px;color:var(--muted)}.choice:active{background:rgba(255,95,203,.15)}
 .daylist .dayg{border-top:1px solid var(--line)}.daylist .dayg:first-child{border-top:0}.dayg summary{list-style:none;display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer}.dayg summary::-webkit-details-marker{display:none}.dayg .dd{display:grid;place-items:center;min-width:44px;height:44px;border-radius:14px;background:rgba(255,95,203,.16);line-height:1.05}.dayg .dd b{font-size:17px}.dayg .dd i{font-style:normal;font-size:10px;color:var(--muted)}.dayg .grow{display:grid;gap:2px;flex:1;min-width:0}.dayg .dsum{display:grid;text-align:right;gap:2px}.dayg .chev{color:var(--muted);transition:transform .2s;font-size:18px}.dayg[open] .chev{transform:rotate(90deg)}.dayg[open] summary{background:rgba(255,255,255,.04)}.dayl{background:rgba(0,0,0,.14)}.dayl .li:first-child{border-top:1px solid var(--line)}
+body.sheet-open header.top{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}body.sheet-open *{animation-play-state:paused!important}.overlay .sheet{contain:layout paint;-webkit-overflow-scrolling:touch}.rvsheet{padding-bottom:0!important}.rvsheet .actions{position:sticky;bottom:0;z-index:3;margin:10px -16px 0;padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px));background:#1F1150;border-top:1px solid rgba(255,170,240,.25)}.rvsheet .actions .btn{flex:1}.dupbar{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:8px;padding:10px 12px;border-radius:14px;background:rgba(255,190,90,.14);border:1px solid rgba(255,190,90,.4);font-size:13px}.dupbar .btn{flex:none;white-space:nowrap}
 </style>
 </head><body>
 <div id="sky" aria-hidden="true"></div>
@@ -2202,7 +2203,7 @@ document.addEventListener('change',e=>{const id=e.target.id;if(id!=='scanIn'&&id
 /* Claude path: force mode on results too */
 {const old=readSlips;readSlips=async function(files){const r=await old(files);r.items=r.items.map(x=>{if(/_balance$/.test(x.type))return x;const p=forceMode({...x});return p});return r}}
 /* ========== save indicator + in-app version update ========== */
-const APP_V=27;
+const APP_V=30;
 {const h=$('.top-in');if(h&&!$('#saveBtn'))$('#bell').insertAdjacentHTML('beforebegin',`<button class="savebtn" id="saveBtn" data-act="saveInfo" aria-label="สถานะการบันทึก"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg><i id="saveDot"></i></button>`)}
 let lastSave=Date.now(),saveFlash;
 function markSaved(){lastSave=Date.now();const b=$('#saveBtn');if(!b)return;b.classList.remove('saved');void b.offsetWidth;b.classList.add('saved');clearTimeout(saveFlash);saveFlash=setTimeout(()=>b.classList.remove('saved'),1600);updSaveDot()}
@@ -2537,6 +2538,181 @@ ocrSlips=(function(base){return async function(files,append){PS_NOTE=[];await ba
 {const old=slipPrompt;slipPrompt=function(){return old()+`\nสลิปเงินเดือน (แม้ผู้ใช้กดสแกนรายรับหรือรายจ่าย): ลงทุกบรรทัดของ "เงินได้" เป็น type in และทุกบรรทัดของ "เงินหัก" เป็น type out ห้ามรวมเป็นบรรทัดเดียว ห้ามลงยอด NET PAY เป็นรายการ อ่านทั้งชื่อหัวข้อภาษาไทยและอังกฤษ เงินได้ประจำ/FIXED INCOME=salary, OTHER INCOME=bonus, LOAN (EXTERNAL)/เงินกู้ภายนอก/สหกรณ์=loan, label ไม่ต้องใส่เลขบัญชีหรือรหัสพนักงาน`}}
 /* ไม่ให้โหมดสแกนบังคับประเภทของรายการสลิปเงินเดือน */
 {const old=forceMode;forceMode=function(p){if(p&&p.ps)return p;return old(p)}}
+/* v28: หน้า "ตรวจก่อนบันทึก" ใช้งานได้จริงบนมือถือ — ปุ่มบันทึกติดล่างจอ, บอกรายการที่ซ้ำ + เลือกทั้งหมด, ลดภาระวาดจอ */
+{const o=openSheet;openSheet=function(h,m){document.body.classList.add('sheet-open');return o(h,m)}}
+{const c=closeSheet;closeSheet=function(){document.body.classList.remove('sheet-open');return c()}}
+{const old=drawReview;drawReview=function(docs){old(docs);const el=$('#sheetRoot .sheet');if(!el)return;el.classList.add('rvsheet');
+  const dup=RV.filter(r=>r.dup).length,off=RV.filter(r=>!r.on).length;
+  if(off){const b=document.createElement('div');b.className='dupbar';
+    b.innerHTML=`<span>${dup?`<b>${dup} รายการอาจบันทึกไปแล้ว</b> (วันที่ ยอด และหมวดตรงกับที่มีในแอป) แอปเลยติ๊กออกให้`:`<b>${off} รายการยังไม่ได้เลือก</b>`}</span><button class="btn sm green" type="button" id="rvAll">เลือกทั้งหมด</button>`;
+    el.querySelector('#rvList').before(b);
+    b.querySelector('#rvAll').onclick=()=>{RV.forEach(r=>{r.on=true;r.dup=false});drawReview(docs)}}
+  const sv=el.querySelector('#rvSave');if(sv){const n=RV.filter(r=>r.on).length;sv.disabled=false;if(!n)sv.textContent='เลือกรายการก่อนบันทึก'}}}
+/* ปุ่มบันทึก: กันกดซ้ำ + แจ้งผลชัดเจน */
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('#rvSave');if(!b)return;e.stopImmediatePropagation();e.preventDefault();
+  if(b.dataset.busy)return;syncReviewFromDom();if(!RV.some(r=>r.on)){toast('ยังไม่ได้เลือกรายการ กด "เลือกทั้งหมด" หรือติ๊กรายการที่ต้องการ');return}
+  b.dataset.busy=1;b.textContent='กำลังบันทึก…';try{await saveReview()}catch(err){toast('บันทึกไม่สำเร็จ: '+(err.message||err))}finally{if(document.body.contains(b)){delete b.dataset.busy;b.textContent=`บันทึก ${RV.filter(r=>r.on).length} รายการ`}}},true);
+/* ========== v29: สแกนสเตทเมนต์บัตรเครดิต (รูปหรือ PDF) → อัปเดตยอดค้าง / ชำระขั้นต่ำ / วงเงิน / วันครบกำหนด ========== */
+const CS_NUM='\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?';
+const CS_DATE='\\d{1,2}\\s*[\\/.\\-]\\s*\\d{1,2}\\s*[\\/.\\-]\\s*\\d{2,4}|\\d{1,2}\\s*(?:ม\\.ค\\.|ก\\.พ\\.|มี\\.ค\\.|เม\\.ย\\.|พ\\.ค\\.|มิ\\.ย\\.|ก\\.ค\\.|ส\\.ค\\.|ก\\.ย\\.|ต\\.ค\\.|พ\\.ย\\.|ธ\\.ค\\.|มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?\\s*\\d{2,4}';
+const CS_MON={'ม.ค.':1,'ก.พ.':2,'มี.ค.':3,'เม.ย.':4,'พ.ค.':5,'มิ.ย.':6,'ก.ค.':7,'ส.ค.':8,'ก.ย.':9,'ต.ค.':10,'พ.ย.':11,'ธ.ค.':12,'มกราคม':1,'กุมภาพันธ์':2,'มีนาคม':3,'เมษายน':4,'พฤษภาคม':5,'มิถุนายน':6,'กรกฎาคม':7,'สิงหาคม':8,'กันยายน':9,'ตุลาคม':10,'พฤศจิกายน':11,'ธันวาคม':12,jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+function csDate(s){if(!s)return null;s=String(s).trim();let d,m,y,x;
+  if((x=s.match(/^(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{2,4})$/))){d=+x[1];m=+x[2];y=+x[3]}
+  else if((x=s.match(/^(\d{1,2})\s*([^\d\s]+?)\.?\s*(\d{2,4})$/))){d=+x[1];const k=x[2].toLowerCase().replace(/\.$/,'');m=CS_MON[x[2]]||CS_MON[x[2]+'.']||CS_MON[k.slice(0,3)]||0;y=+x[3]}
+  else return null;
+  if(y<100)y+=y>=60?1957:2000;if(y>2400)y-=543;if(m<1||m>12||d<1||d>31||y<2000||y>2100)return null;return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0')}
+const CS_BANKS=[['KBank|กสิกร|kasikorn|k-?plus','กสิกรไทย'],['SCB|ไทยพาณิชย์|siam\\s*commercial','ไทยพาณิชย์'],['กรุงเทพ|bangkok\\s*bank|\\bBBL\\b','กรุงเทพ'],['กรุงศรี|krungsri|ayudhya|first\\s*choice|เฟิร์สช้อยส์','กรุงศรี'],['กรุงไทย|krungthai|\\bKTB\\b','กรุงไทย'],['\\bKTC\\b|เคทีซี|krungthai\\s*card','KTC'],['ttb|ทีทีบี|ทหารไทย|ธนชาต|tmb','ttb'],['UOB|ยูโอบี','UOB'],['citi|ซิตี้','Citi'],['CIMB|ซีไอเอ็มบี','CIMB'],['เกียรตินาคิน|kkp','เกียรตินาคิน'],['AEON|อิออน','AEON'],['Central\\s*The\\s*1|เซ็นทรัล\\s*เดอะ\\s*วัน|เดอะวัน','Central The 1'],['Home\\s*Pro|โฮมโปร','HomePro'],['Lotus|โลตัส|tesco','Lotus'],['ออมสิน|GSB','ออมสิน'],['LH\\s*Bank|แลนด์\\s*แอนด์\\s*เฮ้าส์','LH Bank'],['Krungsri\\s*Now|Robinson|โรบินสัน','Robinson']];
+const CS_TIER=/(world\s*elite|world|infinite|signature|platinum|titanium|cashback|visa|master\s*card|mastercard|jcb|unionpay|premier|prestige|reserve|wisdom|private|gold|classic)/i;
+function csBank(t){for(const[re,name]of CS_BANKS)if(new RegExp(re,'i').test(t))return name;return''}
+function csLines(t){return String(t||'').replace(/[๐-๙]/g,c=>'๐๑๒๓๔๕๖๗๘๙'.indexOf(c)).replace(/ /g,' ').split(/\r?\n+/).map(l=>l.replace(/[ \t]+/g,' ').trim()).filter(Boolean)}
+const csN=v=>{const n=parseFloat(String(v).replace(/,/g,''));return isFinite(n)?n:0};
+/* หาค่าหลัง label: บรรทัดเดียวกันก่อน แล้วลองบรรทัดถัดไป (ตารางหัวคอลัมน์/ค่าอยู่คนละบรรทัด) */
+function csAfter(lines,labelRe,valRe,notRe){
+  for(let i=0;i<lines.length;i++){const m=labelRe.exec(lines[i]);if(!m)continue;if(notRe&&notRe.test(lines[i].slice(m.index,m.index+m[0].length+12)))continue;
+    const rest=lines[i].slice(m.index+m[0].length);const v=new RegExp('('+valRe+')','i').exec(rest);if(v)return v[1];
+    // header ที่มีหลาย label ในบรรทัดเดียว: ค่าอยู่บรรทัดถัดไป เรียงตามลำดับคอลัมน์ (วันที่แยกจากตัวเลข)
+    const nx=lines[i+1]||'';const isDateRe=valRe===CS_DATE;const dre=new RegExp('('+CS_DATE+')','gi');
+    const heads=[...lines[i].matchAll(/ยอด(?:เงิน)?(?:ที่)?ต้องชำระ|ยอดชำระขั้นต่ำ|ชำระขั้นต่ำ|ขั้นต่ำ|วันครบกำหนด(?:ชำระ)?|กำหนดชำระ|วงเงิน|total\s*(?:amount\s*)?due|amount\s*due|minimum\s*payment|payment\s*due\s*date|due\s*date|credit\s*limit/gi)].map(x=>({i:x.index,d:/วันครบกำหนด|กำหนดชำระ|date/i.test(x[0])}));
+    const dates=[...nx.matchAll(dre)].map(x=>x[1]);const numLine=nx.replace(dre,' ');
+    const nums=[...numLine.matchAll(new RegExp('('+valRe+')','gi'))].map(x=>x[1]).filter(v=>/[.,]/.test(v)||v.length>=3);
+    const mine=heads.filter(h=>h.d===isDateRe);const pos=Math.max(0,mine.findIndex(h=>h.i>=m.index));const vals=isDateRe?dates:nums;
+    if(vals.length)return vals[Math.min(pos,vals.length-1)]}
+  return null}
+function parseCardStmt(raw){const lines=csLines(raw);const all=lines.join('\n');const out={total:0,min:0,limit:0,due:null,stmt:null,bank:'',card:'',hit:0};
+  const t=csAfter(lines,/ยอด(?:เงิน)?(?:ที่)?ต้องชำระ(?:ทั้งหมด)?|ยอดเรียกเก็บ|ยอดรวมที่ต้องชำระ|ยอดชำระทั้งหมด|ยอดหนี้ทั้งหมด|total\s*(?:amount\s*)?due|new\s*balance|statement\s*balance|amount\s*due|total\s*payment/i,CS_NUM,/ขั้นต่ำ|minimum/i);
+  const mn=csAfter(lines,/(?:ยอด)?ชำระขั้นต่ำ|ยอดขั้นต่ำ|ขั้นต่ำ|minimum\s*(?:payment|amount)?(?:\s*due)?|min\.?\s*payment/i,CS_NUM);
+  const lm=csAfter(lines,/วงเงิน(?:บัตร|เครดิต|รวม|อนุมัติ)?(?!ที่ใช้ได้|คงเหลือ|ที่เหลือ)|credit\s*limit/i,CS_NUM,/ที่ใช้ได้|คงเหลือ|available|ที่เหลือ/i);
+  const du=csAfter(lines,/วันครบกำหนด(?:ชำระ)?|กำหนดชำระ|ชำระภายใน|ชำระเงินภายใน|payment\s*due\s*date|due\s*date|pay\s*by/i,CS_DATE);
+  const st=csAfter(lines,/วันที่(?:ออก)?(?:ใบแจ้ง(?:ยอด|หนี้)?|สรุปยอด)|วันที่สเตทเมนต์|วันตัดรอบ|statement\s*(?:date|closing)|closing\s*date/i,CS_DATE);
+  out.total=t?csN(t):0;out.min=mn?csN(mn):0;out.limit=lm?csN(lm):0;out.due=csDate(du);out.stmt=csDate(st);
+  if(out.min>out.total&&out.total>0){const x=out.min;out.min=out.total<x?0:x}          // ขั้นต่ำเกินยอดรวม = อ่านผิด
+  if(out.limit&&out.total&&out.limit<out.total)out.limit=0;                              // วงเงินน้อยกว่ายอดค้าง = อ่านผิด
+  out.bank=csBank(all);const tier=all.match(CS_TIER);out.card=out.bank?(out.bank+(tier?' '+tier[1].replace(/\b\w/g,c=>c.toUpperCase()):'')):'';
+  out.hit=(out.total?4:0)+(out.min?2:0)+(out.limit?1:0)+(out.due?2:0)+(out.bank?1:0);return out}
+/* เลือกบัตรที่มีอยู่ให้ตรงกับธนาคารในสเตทเมนต์ */
+function csMatchCard(p){if(!S.cards.length)return'__new';const nm=(p.bank||'').toLowerCase();if(nm){const hit=S.cards.filter(c=>(c.name||'').toLowerCase().includes(nm)||nm.includes((c.name||'').toLowerCase().replace(/บัตร|เครดิต|\s/g,'')));if(hit.length===1)return hit[0].id}
+  return S.cards.length===1&&!nm?S.cards[0].id:'__new'}
+/* ---------- อ่านไฟล์: PDF (มีข้อความ → อ่านตรง ไม่ต้อง OCR) หรือรูป ---------- */
+let PDFJS=null;
+function loadPdfJs(){if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);if(PDFJS)return PDFJS;
+  PDFJS=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=()=>{if(!window.pdfjsLib)return rej(new Error('pdf.js'));pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';res(window.pdfjsLib)};s.onerror=()=>{PDFJS=null;rej(new Error('โหลดตัวอ่าน PDF ไม่ได้'))};document.head.appendChild(s)});return PDFJS}
+async function csPdf(file,say){const lib=await loadPdfJs();const buf=await file.arrayBuffer();
+  const task=lib.getDocument({data:buf});
+  task.onPassword=(cb,reason)=>{let pw=null;try{pw=prompt(reason===2?'รหัสผ่านไม่ถูกต้อง ลองใหม่อีกครั้ง':'ไฟล์ PDF นี้มีรหัสผ่าน (ธนาคารมักใช้วันเดือนปีเกิด) ใส่รหัสเพื่ออ่านไฟล์ · แอปไม่เก็บรหัสนี้')}catch(e){}
+    if(pw)cb(pw);else task.destroy()};
+  const pdf=await task.promise;let text='';const imgs=[];
+  for(let n=1;n<=Math.min(pdf.numPages,6);n++){say(`กำลังอ่าน PDF หน้า ${n}/${Math.min(pdf.numPages,6)}…`);const pg=await pdf.getPage(n);const tc=await pg.getTextContent();
+    // จัดข้อความเป็นบรรทัดตามตำแหน่งแนวตั้ง
+    const rows=new Map();tc.items.forEach(it=>{if(!it.str||!it.str.trim())return;const y=Math.round(it.transform[5]/3);const k=[...rows.keys()].find(a=>Math.abs(a-y)<=1)??y;(rows.get(k)||rows.set(k,[]).get(k)).push([it.transform[4],it.str])});
+    const ys=[...rows.keys()].sort((a,b)=>b-a);text+=ys.map(y=>rows.get(y).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join(' ')).join('\n')+'\n';
+    if(!ys.length||text.replace(/\s/g,'').length<60){const vp=pg.getViewport({scale:2});const cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;imgs.push(await new Promise(r=>cv.toBlob(r,'image/png')))}}
+  return{text,imgs}}
+async function csOcr(img,say){const T=await loadTess();const w=await getWorker(T,say);let{data}=await w.recognize(await prepImage(img));let txt=data.text||'';
+  let p=parseCardStmt(txt);if(p.total&&p.due)return txt;
+  try{const e=await getEngWorker(T);for(const im of[img,await prepImage(img)]){const r=await e.recognize(im);const t2=r.data.text||'';const p2=parseCardStmt(t2);txt+='\n--- อ่านรอบ 2 ---\n'+t2;if(p2.hit>p.hit){p=p2}if(p.total&&p.due)break}}catch(e){}
+  return txt}
+async function csAI(files){const s=await getSample();
+  const j=await s.json(`รูปที่แนบเป็นสเตทเมนต์/ใบแจ้งยอดบัตรเครดิตของผู้ใช้ชาวไทย (อาจมีหลายรูปเป็นเอกสารเดียวกัน) อ่านทั้งไทยและอังกฤษ ตอบ JSON เท่านั้น:\n{"bank":"ชื่อธนาคาร/ผู้ออกบัตร","card_name":"ชื่อบัตรสั้นๆ เช่น กสิกร Platinum (ห้ามใส่เลขบัตร)","total_due":ยอดที่ต้องชำระทั้งหมด,"min_payment":ยอดชำระขั้นต่ำ,"credit_limit":วงเงิน,"due_date":"YYYY-MM-DD วันครบกำหนดชำระ","statement_date":"YYYY-MM-DD"}\nค่าตัวเลขไม่มีคอมมา ถ้าไม่พบให้ใส่ null ปีพุทธศักราชให้แปลงเป็น ค.ศ. ห้ามใส่เลขบัตรหรือเลขบัญชี`,{images:[...files].slice(0,6),modelTier:'default',cache:false});
+  return{total:+j.total_due||0,min:+j.min_payment||0,limit:+j.credit_limit||0,due:/^\d{4}-\d\d-\d\d$/.test(j.due_date||'')?j.due_date:null,stmt:/^\d{4}-\d\d-\d\d$/.test(j.statement_date||'')?j.statement_date:null,bank:j.bank||'',card:j.card_name||j.bank||'',hit:9}}
+async function cardScan(files){files=[...files];if(!files.length)return;
+  const st=$('#slipStatus');const say=t=>{if(st)st.textContent=t;const s2=$('#rvStatus');if(s2)s2.textContent=t};
+  const results=[];
+  try{
+    const ai=await canReadImages();
+    const pdfs=files.filter(f=>/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)),imgs=files.filter(f=>!pdfs.includes(f));
+    if(ai&&!pdfs.length){say('กำลังอ่านสเตทเมนต์…');const p=await csAI(imgs);p.raw='(อ่านด้วย AI)';results.push(p)}
+    else{
+      if(ai&&pdfs.length)toast('ในแอป Claude อ่านเป็นรูปได้ ถ้าเป็น PDF ใช้เวอร์ชันเว็บ หรือแคปหน้าจอ');
+      let text='';const toOcr=[...imgs];
+      for(const f of pdfs){try{const r=await csPdf(f,say);text+='\n'+r.text;toOcr.push(...r.imgs)}catch(e){if(/password|รหัส/i.test(e?.name+e?.message))say('ใส่รหัสผ่านไม่ถูกต้อง หรือยกเลิก');else say('อ่านไฟล์ PDF ไม่สำเร็จ ('+(e?.message||e)+') ลองแคปหน้าจอแทน');if(!toOcr.length&&!text.trim())return}}
+      for(let i=0;i<toOcr.length;i++){say(`กำลังอ่านรูปที่ ${i+1}/${toOcr.length}… (ครั้งแรกรอ 1–2 นาที)`);try{text+='\n'+await csOcr(toOcr[i],say)}catch(e){say('อ่านรูปไม่สำเร็จ ('+(e?.message||e)+') เช็กอินเทอร์เน็ตแล้วลองใหม่');if(!text.trim())return}}
+      const p=parseCardStmt(text);p.raw=text.slice(0,1500);results.push(p)}
+  }catch(e){say('อ่านไม่สำเร็จ ('+(e?.message||e)+')');return}
+  say('');
+  RV=results.map(p=>({on:true,cs:1,type:'card_balance',cat:'',amount:p.total||0,min:p.min||'',limit:p.limit||'',date:p.due||'',stmt:p.stmt||'',
+    label:(p.total?'สเตทเมนต์บัตรเครดิต':'อ่านยอดไม่ได้ ใส่ยอดเอง · สเตทเมนต์บัตรเครดิต')+(p.bank?' · '+p.bank:''),debt_name:p.card||'บัตรเครดิต',debt:csMatchCard(p),raw:p.raw}));
+  const miss=RV.filter(r=>!r.amount).length;
+  drawReview([{doc_type:'card_statement',title:'สเตทเมนต์บัตรเครดิต',note:miss?'อ่านยอดไม่ครบ ตรวจและกรอกเอง':'ตรวจยอด วันครบกำหนด แล้วเลือกบัตรที่จะอัปเดต · ไม่นับเป็นรายจ่าย'}])}
+/* ปุ่มที่ 3 บนหน้าสแกน */
+{const old=slipCard;slipCard=function(){return old().replace('สแกนรายรับ</label>','สแกนรายรับ</label><label class="btn soft scan-card"><input type="file" id="scanCard" class="vh" accept="image/*,application/pdf" multiple>สแกนบัตรเครดิต</label>')}}
+document.addEventListener('change',e=>{if(e.target.id!=='scanCard')return;const f=[...e.target.files];e.target.value='';cardScan(f)});
+/* ช่องกรอกเพิ่มในหน้าตรวจ: ขั้นต่ำ / วงเงิน / วันครบกำหนด */
+{const old=rvRow;rvRow=function(r,i){let h=old(r,i);if(!r.cs)return h;
+  const ex=`<div class="two"><label class="fld"><span>ชำระขั้นต่ำ</span><input data-rv="min" inputmode="decimal" class="num" value="${esc(r.min||'')}"></label><label class="fld"><span>วงเงิน</span><input data-rv="limit" inputmode="decimal" class="num" value="${esc(r.limit||'')}"></label></div><label class="fld"><span>วันครบกำหนดชำระ</span><input type="date" data-rv="date" value="${esc(r.date||'')}"></label><p class="hint" style="margin:0">อัปเดตยอดค้างของบัตรเท่านั้น ไม่สร้างรายจ่าย · ยอดซื้อของที่จดไว้ก่อนหน้าไม่ถูกนับซ้ำ</p>`;
+  return h.replace(/<\/div>$/,ex+'</div>')}}
+/* บันทึก: เติมวงเงิน / % ขั้นต่ำ / วันตัดรอบ ลงบัตร */
+{const old=saveReview;saveReview=async function(){const rows=RV.filter(r=>r.cs&&r.on);await old();if(!rows.length)return;let n=0;
+  for(const r of rows){let c=S.cards.find(x=>x.id===r.debt);if(!c)c=S.cards.filter(x=>x.name===(r.debt_name||'บัตรเครดิต')).pop();if(!c)continue;
+    const lim=num(r.limit),mn=num(r.min),bal=num(r.amount);if(lim>0&&lim>=bal)c.limit=lim;if(mn>0&&bal>0&&mn<=bal)c.minPct=Math.min(100,Math.max(1,Math.round(mn/bal*1000)/10));
+    if(r.stmt)c.stmtDay=parse(r.stmt).getDate();c.lastMin=mn>0?mn:c.lastMin;await dbPut('cards',c);n++}
+  if(n){await loadEntities();S.tab='debt';render();window.scrollTo(0,0);toast(`อัปเดตบัตรเครดิต ${n} ใบแล้ว · ยอดค้าง วงเงิน และวันครบกำหนดเป็นปัจจุบัน`)}}}
+/* ========== v30: สแกนจ่ายบิล — อ่าน QR (Thai QR Bill Payment) / บาร์โค้ดบิล แล้วจดรายจ่าย + ตั้งเตือน ========== */
+/* อ้างอิงรูปแบบ: EMVCo Merchant-Presented QR + Thai QR Payment (tag 30 = Bill Payment: 00 AID, 01 Biller ID, 02 Ref1, 03 Ref2, 54 จำนวนเงิน, 59 ชื่อร้าน, 63 CRC16-CCITT) และบาร์โค้ด ธปท. "|BillerID \r Ref1 \r Ref2 \r Amount(สตางค์)" */
+const UTF8E=new TextEncoder(),UTF8D=new TextDecoder();
+function crc16(x){const u=typeof x==='string'?UTF8E.encode(x):x;let c=0xFFFF;for(let i=0;i<u.length;i++){c^=u[i]<<8;for(let k=0;k<8;k++)c=(c&0x8000)?((c<<1)^0x1021)&0xFFFF:(c<<1)&0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')}
+/* TLV: ความยาวนับเป็นไบต์ UTF-8 (ชื่อร้านภาษาไทยก็อ่านได้) ถ้าไม่ลงตัวลองนับเป็นตัวอักษร */
+function emvTLV(s){const u=UTF8E.encode(s);let o={},i=0,ok=true;
+  while(i+4<=u.length){const t=UTF8D.decode(u.slice(i,i+2)),n=parseInt(UTF8D.decode(u.slice(i+2,i+4)),10);if(!(n>=0)||i+4+n>u.length){ok=false;break}o[t]=UTF8D.decode(u.slice(i+4,i+4+n));i+=4+n}
+  if(ok&&i===u.length)return o;
+  o={};i=0;while(i+4<=s.length){const t=s.slice(i,i+2),n=parseInt(s.slice(i+2,i+4),10);if(!(n>=0)||i+4+n>s.length)return null;o[t]=s.slice(i+4,i+4+n);i+=4+n}return i===s.length?o:null}
+const BILL_CATS=[[/การไฟฟ้า|ไฟฟ้า|\bMEA\b|\bPEA\b|electric/i,'util','ค่าไฟ'],[/ประปา|\bMWA\b|\bPWA\b|water/i,'util','ค่าน้ำ'],[/\bAIS\b|true|dtac|ทรู|เอไอเอส|ดีแทค|\bNT\b|3BB|โทรศัพท์|อินเทอร์เน็ต|internet|mobile|telecom|tot\b/i,'phone','ค่าโทรศัพท์/เน็ต'],[/ประกัน|insurance|assurance|ไลฟ์|life\b|เมืองไทย|ทิพย|วิริยะ|\bAIA\b|กรุงไทย-แอกซ่า|allianz/i,'ins','เบี้ยประกัน'],[/ลิสซิ่ง|leasing|ไฟแนนซ์|finance|สินเชื่อ|กยศ|\bSLF\b|เงินกู้|ผ่อน/i,'loan','ผ่อนหนี้'],[/คอนโด|หมู่บ้าน|นิติบุคคล|ค่าส่วนกลาง|เช่า|rent/i,'rent','ค่าห้อง'],[/โรงพยาบาล|hospital|คลินิก|clinic|ร้านยา|pharmacy/i,'health','สุขภาพ'],[/shopee|lazada|ช้อปปี้|ลาซาด้า|central|เซ็นทรัล|ห้าง|mall/i,'shop','ช้อปปิ้ง']];
+function billGuess(name){for(const[re,cat]of BILL_CATS)if(re.test(name||''))return cat;return'other'}
+function parseBillPayload(raw){raw=String(raw||'').replace(/^﻿/,'');if(!raw)return null;
+  if(/^0002\d\d/.test(raw)){const tl=emvTLV(raw);if(!tl)return null;const crcOk=(()=>{const u=UTF8E.encode(raw),n=u.length;return n>8&&UTF8D.decode(u.slice(n-8,n-4))==='6304'&&crc16(u.slice(0,n-4))===UTF8D.decode(u.slice(n-4)).toUpperCase()})();
+    const amt=parseFloat(tl['54']||'0')||0,name=(tl['59']||'').trim();const add=tl['62']?emvTLV(tl['62'])||{}:{};
+    if(tl['30']){const b=emvTLV(tl['30'])||{};if(!b['01'])return null;return{kind:'bill',billerId:b['01'],ref1:b['02']||'',ref2:b['03']||'',amount:amt,name,billNo:add['01']||'',crcOk,raw}}
+    if(tl['29']||tl['31'])return{kind:'promptpay',billerId:'',ref1:'',ref2:'',amount:amt,name,billNo:add['01']||'',crcOk,raw:''}   // QR โอน/พร้อมเพย์: ไม่เก็บเลขบัญชีหรือเบอร์
+    return null}
+  if(raw[0]==='|'){const p=raw.slice(1).split(/[\r\n\u0000]+/);let billerId=(p[0]||'').trim(),ref1=(p[1]||'').trim(),ref2=(p[2]||'').trim(),a=(p[3]||'').trim();
+    if(p.length===1){const m=billerId.match(/^(\d{15})\s*(.*)$/);if(m){billerId=m[1];const w=m[2].split(/\s+/);ref1=w[0]||'';ref2=w.length>2?w[1]:'';a=w.length>1?w[w.length-1]:''}}
+    if(!/^\d{13,15}$/.test(billerId))return null;const amount=/^\d+$/.test(a)?parseInt(a,10)/100:0;return{kind:'bill',billerId:billerId.padStart(15,'0'),ref1,ref2,amount,name:'',billNo:'',crcOk:true,raw}}
+  return null}
+/* ---------- decode จากรูป: BarcodeDetector (QR + บาร์โค้ด) → jsQR (QR) ---------- */
+let JSQR_P=null;
+function loadJsQR(){if(window.jsQR)return Promise.resolve(window.jsQR);if(JSQR_P)return JSQR_P;
+  JSQR_P=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js';s.onload=()=>window.jsQR?res(window.jsQR):rej(new Error('jsQR'));s.onerror=()=>{JSQR_P=null;rej(new Error('โหลดตัวอ่าน QR ไม่ได้'))};document.head.appendChild(s)});return JSQR_P}
+async function decodeImage(file){const out=[];const bmp=await createImageBitmap(file).catch(()=>null);if(!bmp)return out;
+  const draw=sc=>{const w=Math.max(200,Math.round(bmp.width*sc)),h=Math.max(200,Math.round(bmp.height*sc));const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d',{willReadFrequently:true}).drawImage(bmp,0,0,w,h);return cv};
+  const scales=[1,0.5,1.6].filter(s=>bmp.width*s<=3600);
+  if('BarcodeDetector' in window){try{const sup=await BarcodeDetector.getSupportedFormats();const fm=['qr_code','code_128','code_39','itf','ean_13'].filter(f=>sup.includes(f));
+      if(fm.length){const d=new BarcodeDetector({formats:fm});for(const sc of scales){const r=await d.detect(sc===1?bmp:draw(sc));r.forEach(x=>x.rawValue&&out.push(x.rawValue));if(out.length)return out}}}catch(e){}}
+  try{const q=await loadJsQR();for(const sc of scales){const cv=draw(sc);const g=cv.getContext('2d').getImageData(0,0,cv.width,cv.height);const r=q(g.data,g.width,g.height,{inversionAttempts:'attemptBoth'});if(r&&r.data){out.push(r.data);return out}}}catch(e){out.err=e}
+  return out}
+/* ---------- หน้าตรวจบิล ---------- */
+const BILLER_MEM=()=>(S.meta.billers=S.meta.billers||{});
+function billSheet(b){const mem=b.billerId?BILLER_MEM()[b.billerId]:null;const name=(mem&&mem.name)||b.name||'';const cat=(mem&&mem.cat)||billGuess(name);
+  const cats=CATDEF.out.filter(c=>c[0]!=='cardpay');const isPP=b.kind==='promptpay';
+  openSheet(`<h2>${isPP?'QR โอนเงิน (พร้อมเพย์)':'บิลที่สแกน'}</h2>
+  <p class="hint" style="margin:0 0 8px">${isPP?'QR นี้เป็นการโอนเงิน ไม่ใช่บิล · แอปช่วยจดรายจ่ายให้ ส่วนการโอนทำในแอปธนาคาร':'แอปอ่านข้อมูลบิลให้แล้ว ช่วยจดรายจ่ายและตั้งเตือน · การโอนเงินจริงทำในแอปธนาคาร (เปิดรูป QR นี้ในแอปธนาคารเพื่อจ่ายได้)'}</p>
+  ${b.crcOk===false?'<div class="dupbar"><span><b>QR นี้ตรวจรหัสไม่ผ่าน</b> อาจอ่านเพี้ยน เช็กยอดและเลขอ้างอิงให้ดี</span></div>':''}
+  <form class="f" id="bf" style="display:grid;gap:10px">
+   <label class="fld"><span>ชื่อบิล</span><input name="name" value="${esc(name)}" placeholder="เช่น ค่าไฟ, ค่าน้ำ, ค่าเน็ต" required></label>
+   <div class="two"><label class="fld"><span>หมวด</span><select name="cat">${cats.map(([k,l])=>`<option value="${k}" ${cat===k?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+   <label class="fld"><span>จำนวนเงิน</span><input name="amount" inputmode="decimal" class="num" value="${b.amount||''}" placeholder="${b.amount?'':'ใส่ยอดเอง'}"></label></div>
+   <label class="fld"><span>วันครบกำหนด (ถ้ามี)</span><input type="date" name="due"></label>
+   ${b.ref1||b.ref2?`<div class="card" style="padding:10px;display:grid;gap:6px;box-shadow:none"><div class="small muted">เลขอ้างอิงบนบิล (แอปไม่เก็บไว้)</div>
+    ${b.ref1?`<div class="row between"><span class="small">Ref 1</span><b class="num">${esc(b.ref1)}</b><button type="button" class="btn sm soft" data-cp="${esc(b.ref1)}">คัดลอก</button></div>`:''}
+    ${b.ref2?`<div class="row between"><span class="small">Ref 2</span><b class="num">${esc(b.ref2)}</b><button type="button" class="btn sm soft" data-cp="${esc(b.ref2)}">คัดลอก</button></div>`:''}</div>`:''}
+   <div class="actions" style="display:grid;grid-template-columns:1fr;gap:8px">
+    <button class="btn green" type="submit" data-m="pay">จ่ายแล้ว · จดเป็นรายจ่าย</button>
+    <button class="btn soft" type="submit" data-m="remind">ยังไม่จ่าย · ตั้งเตือนทุกเดือน</button>
+    <button class="btn soft" type="button" data-act="closeSheet">ยกเลิก</button></div></form>`,el=>{
+    el.querySelectorAll('[data-cp]').forEach(btn=>btn.onclick=async()=>{try{await navigator.clipboard.writeText(btn.dataset.cp);toast('คัดลอกแล้ว')}catch(e){toast('คัดลอกไม่ได้ ลองกดค้างที่เลข')}});
+    const f=el.querySelector('#bf');let mode='pay';f.querySelectorAll('button[type=submit]').forEach(x=>x.addEventListener('click',()=>{mode=x.dataset.m}));
+    f.addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(f);const nm=String(fd.get('name')||'').trim(),ct=fd.get('cat'),am=num(fd.get('amount')),due=fd.get('due')||'';
+      if(!nm){toast('ใส่ชื่อบิล');return}if(!(am>0)){toast('ใส่จำนวนเงิน');return}
+      if(b.billerId){BILLER_MEM()[b.billerId]={name:nm,cat:ct};try{await saveMeta()}catch(_){}}   // จำชื่อ/หมวดของผู้รับบิลนี้ (เลข Biller ID เป็นเลขนิติบุคคล ไม่ใช่เลขบัญชีส่วนตัว)
+      if(mode==='remind'){const day=due?parse(due).getDate():now.getDate();const r={id:uid(),type:'out',amount:am,cat:ct,note:nm,day};await dbPut('recur',r);S.recur.push(r);closeSheet();render();toast(`ตั้งเตือน ${nm} ทุกวันที่ ${day} แล้ว · ดูที่กระดิ่งมุมขวาบน`);return}
+      closeSheet();openTx({type:'out',cat:ct,amount:am,note:nm,date:todayStr()})})})}
+async function billScan(file){if(!file)return;const st=$('#slipStatus');const say=t=>{if(st)st.textContent=t};say('กำลังอ่าน QR/บาร์โค้ดบนบิล…');
+  let vals=[];try{vals=await decodeImage(file)}catch(e){}say('');
+  const parsed=vals.map(parseBillPayload).filter(Boolean);
+  const best=parsed.find(p=>p.kind==='bill'&&p.crcOk)||parsed.find(p=>p.kind==='bill')||parsed[0];
+  if(best)return billSheet(best);
+  toast(vals.length?'อ่านได้แต่ไม่ใช่ QR บิล ลองอ่านตัวหนังสือบนบิลแทน':'ไม่พบ QR/บาร์โค้ดในรูป ลองอ่านตัวหนังสือบนบิลแทน');
+  S.scanMode='out';try{(await canReadImages())?handleSlips([file]):ocrSlips([file])}catch(e){}}
+{const old=slipCard;slipCard=function(){return old().replace('สแกนบัตรเครดิต</label>','สแกนบัตรเครดิต</label><label class="btn soft scan-bill"><input type="file" id="scanBill" class="vh" accept="image/*">สแกนจ่ายบิล (QR)</label>')}}
+document.addEventListener('change',e=>{if(e.target.id!=='scanBill')return;const f=e.target.files[0];e.target.value='';billScan(f)});
 </script>
 <script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body></html>
