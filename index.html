@@ -2203,7 +2203,7 @@ document.addEventListener('change',e=>{const id=e.target.id;if(id!=='scanIn'&&id
 /* Claude path: force mode on results too */
 {const old=readSlips;readSlips=async function(files){const r=await old(files);r.items=r.items.map(x=>{if(/_balance$/.test(x.type))return x;const p=forceMode({...x});return p});return r}}
 /* ========== save indicator + in-app version update ========== */
-const APP_V=30;
+const APP_V=31;
 {const h=$('.top-in');if(h&&!$('#saveBtn'))$('#bell').insertAdjacentHTML('beforebegin',`<button class="savebtn" id="saveBtn" data-act="saveInfo" aria-label="สถานะการบันทึก"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg><i id="saveDot"></i></button>`)}
 let lastSave=Date.now(),saveFlash;
 function markSaved(){lastSave=Date.now();const b=$('#saveBtn');if(!b)return;b.classList.remove('saved');void b.offsetWidth;b.classList.add('saved');clearTimeout(saveFlash);saveFlash=setTimeout(()=>b.classList.remove('saved'),1600);updSaveDot()}
@@ -2713,6 +2713,93 @@ async function billScan(file){if(!file)return;const st=$('#slipStatus');const sa
   S.scanMode='out';try{(await canReadImages())?handleSlips([file]):ocrSlips([file])}catch(e){}}
 {const old=slipCard;slipCard=function(){return old().replace('สแกนบัตรเครดิต</label>','สแกนบัตรเครดิต</label><label class="btn soft scan-bill"><input type="file" id="scanBill" class="vh" accept="image/*">สแกนจ่ายบิล (QR)</label>')}}
 document.addEventListener('change',e=>{if(e.target.id!=='scanBill')return;const f=e.target.files[0];e.target.value='';billScan(f)});
+
+/* ========== v31: หน้าแรกแบบเรียบง่าย (ตัวเลขใหญ่ 1 ตัว · รับ/จ่าย/เก็บ · ปุ่มสแกน · ต้องจ่าย · ล่าสุด) ========== */
+document.head.insertAdjacentHTML('beforeend',`<style>
+.hx{display:grid;gap:12px;padding:18px!important;border-radius:24px!important}
+.hx-top{display:flex;align-items:center;gap:12px}
+.hx-tx{flex:1;min-width:0;display:grid;gap:2px}
+.hx-hi{font-family:var(--f-display);font-weight:700;font-size:16px}
+.hx-msg{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hx-l{color:var(--muted);font-size:14px;margin-top:6px}
+.hx-v{font-family:var(--f-display);font-size:36px;line-height:1.15;text-shadow:0 0 14px rgba(255,95,203,.45)}
+.hx-v.neg{color:var(--bad)}
+.stage-av.hx-av{position:relative;width:104px;height:104px;flex:none;border:2px solid var(--cyan,#62E8FF);border-radius:26px;overflow:visible;padding:0;background:var(--surface2);box-shadow:0 0 18px rgba(98,232,255,.5);cursor:pointer}
+.hx-av .av-anim{display:block;width:100%;height:100%;border-radius:24px;overflow:hidden}
+.hx-av img,.hx-av video,.hx-av svg{width:100%;height:100%;object-fit:cover;display:block}
+.hx-bar{height:10px;border-radius:5px;background:var(--surface2);overflow:hidden}
+.hx-bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#FF8EDB,#FF4FC0)}
+.hx-bar.over i{background:var(--bad)}
+.hx-row{display:flex;justify-content:space-between;gap:8px;color:var(--muted)}
+.hx-per{font-size:14px}
+.qa{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.qa-b{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:80px;border:0;border-radius:18px;font:inherit;font-weight:600;font-size:13px;line-height:1.3;cursor:pointer;background:linear-gradient(180deg,#4A3596,#3A2780);color:var(--ink);box-shadow:0 3px 0 #22145A,0 6px 12px rgba(0,0,0,.25);text-align:center;padding:8px 4px}
+.qa-b svg{width:26px;height:26px;fill:none;stroke:var(--cyan,#62E8FF);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.qa-b.pri{background:linear-gradient(180deg,#FF8EDB,#FF4FC0);color:#fff;box-shadow:0 3px 0 #B22D86,0 6px 16px rgba(255,79,192,.4)}
+.qa-b.pri svg{stroke:#fff}
+.qa-b:active{transform:translateY(2px)}
+.qa-b:focus-within,.qa-b:focus-visible{outline:2px solid var(--sprout);outline-offset:2px}
+.qa-x>summary,.hmore>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.qa-x>summary::-webkit-details-marker,.hmore>summary::-webkit-details-marker{display:none}
+.qa-x>summary{color:var(--muted);font-size:13px}
+.qa-x[open]>summary .chev,.hmore[open]>summary .chev{transform:rotate(90deg)}
+.qa-x .row{gap:6px;flex-wrap:wrap}
+.hmore>summary{padding:4px 16px;border-radius:18px;font-weight:600}
+.hmore[open]>summary{margin-bottom:4px}
+.due-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+</style>`);
+const QA_IC={
+  out:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M12 8v8M9 13l3 3 3-3"/></svg>',
+  in:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M12 16V8M9 11l3-3 3 3"/></svg>',
+  bill:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2"/></svg>',
+  pen:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>'};
+function homeV31(){
+  const a=agg(S.monthTx),T=totals();const inc=incomeBase(a);
+  const cur=S.y===now.getFullYear()&&S.m===now.getMonth();
+  const md=mood(a,T),st=stage(T);const L=insights(a,T);const top=L[0];
+  let h='';
+  if(S.meta.demo)h+=`<div class="banner"><span>กำลังดู<b>ข้อมูลตัวอย่าง</b> ลองกดเล่นได้เลย</span><button class="btn sm" data-act="startReal">ล้างแล้วเริ่มใช้จริง</button></div>`;
+  if(!S.persist)h+=`<div class="banner"><span>เบราว์เซอร์นี้ไม่อนุญาตให้บันทึกข้อมูล (เช่น โหมดไม่ระบุตัวตน) ข้อมูลจะหายเมื่อปิดหน้า</span></div>`;
+  try{h+=alertStrip()}catch(e){}
+  /* 1) ตัวเลขใหญ่ตัวเดียว */
+  const hello=S.meta.name?`สวัสดี ${esc(S.meta.name)}`:'สวัสดี';
+  const dim=new Date(S.y,S.m+1,0).getDate();const left=cur?dim-now.getDate()+1:dim;
+  let label,big,neg=false,bars='',per='';
+  if(inc>0){
+    const R=S.meta.extraRule||{debt:50,save:30,spend:20};const vari=sum(S.monthTx.filter(t=>t.type==='in'&&CAT[t.cat]?.vari));
+    const budget=planAmt('need',a)+planAmt('joy',a)+vari*num(R.spend)/100;const used=a.grp.need+a.grp.joy;const flex=budget-used;neg=flex<0;
+    label=neg?'ใช้เกินงบเดือนนี้แล้ว':cur?'เดือนนี้ใช้ได้อีก':'งบที่เหลือเดือนนี้';big=baht(Math.abs(flex));
+    const pct=budget>0?Math.round(used/budget*100):100;
+    bars=`<div class="hx-bar ${neg?'over':''}"><i style="width:${clamp(pct,0,100)}%"></i></div><div class="hx-row small"><span>ใช้ไปแล้ว ${baht(used)} จากงบ ${baht(budget)}</span><span class="num">${pct}%</span></div>`;
+    per=cur?(neg?'ชะลอรายจ่ายที่ไม่จำเป็นไว้ก่อนจนสิ้นเดือน':`เฉลี่ยใช้ได้วันละ ${baht(flex/left)} · เหลืออีก ${left} วัน`):`สรุปของ ${fmtMonth(S.y,S.m)}`;
+  }else{label='เงินคงเหลือเดือนนี้';big=baht(a.cash);neg=a.cash<0;per='ใส่รายรับของเดือนนี้ แล้วแอปจะคำนวณงบที่ใช้ได้ต่อวันให้'}
+  h+=`<div class="sec"><div class="card hx mood-${md}"><div class="hx-top"><div class="hx-tx"><span class="hx-hi">${hello}</span><span class="hx-msg" id="stageMsg">${top?esc(top.t):'แตะตัวละครเพื่อรับเคล็ดลับ'}</span><span class="hx-l">${label}</span><b class="hx-v num ${neg?'neg':''}">${big}</b></div><button class="stage-av hx-av" data-act="poke" aria-label="แตะตัวละคร"><span class="av-anim anim-${S.meta.char.anim||'float'}">${avatar({mood:md,stage:st,bob:true})}</span></button></div>${bars}<div class="hx-per">${per}</div></div></div>`;
+  /* 2) รับ / ใช้จ่าย / เก็บ */
+  const spend=a.out-a.grp.save;
+  h+=`<div class="sec"><div class="kpis"><button class="kpi kbtn" data-act="listFilter" data-v="in"><div class="l">รายรับ ›</div><div class="v num" style="color:var(--good)">${baht(a.inc)}</div></button><button class="kpi kbtn" data-act="listFilter" data-v="out"><div class="l">ใช้จ่าย ›</div><div class="v num">${baht(spend)}</div></button><button class="kpi kbtn" data-act="tab" data-v="grow"><div class="l">เก็บแล้ว ›</div><div class="v num" style="color:var(--sun)">${baht(a.grp.save)}</div></button></div></div>`;
+  /* 3) ปุ่มลัด */
+  h+=`<div class="sec"><div class="qa"><label class="qa-b pri"><input type="file" id="scanOut" class="vh" accept="image/*" multiple>${QA_IC.out}สแกนจ่าย</label><label class="qa-b"><input type="file" id="scanIn" class="vh" accept="image/*" multiple>${QA_IC.in}สแกนรับ</label><label class="qa-b"><input type="file" id="scanBill" class="vh" accept="image/*">${QA_IC.bill}สแกนบิล</label><button class="qa-b" data-act="addTx">${QA_IC.pen}จดเอง</button></div>
+  <div class="hint" id="slipStatus" style="margin:0"></div>
+  <details class="qa-x"><summary><span>นำเข้าแบบอื่น (ใบแจ้งยอดบัตร สลิปเงินเดือน รายได้ร้าน)</span><span class="chev">›</span></summary><div class="row small"><label class="btn sm soft"><input type="file" id="scanCard" class="vh" accept="image/*,application/pdf" multiple>สแกนใบแจ้งยอดบัตร</label><button class="btn sm soft" data-act="manual" data-v="payslip">สลิปเงินเดือน</button><button class="btn sm soft" data-act="manual" data-v="shop">รายได้ร้าน</button><button class="btn sm soft" data-act="manual" data-v="affiliate">Affiliate</button><button class="btn sm soft" data-act="manual" data-v="bills">บิลรายเดือน</button></div></details></div>`;
+  /* 4) ต้องจ่ายเร็วๆ นี้ */
+  const due=upcoming().filter(x=>!x.paid);
+  if(due.length){const tot=sum(due,x=>num(x.amt));
+    h+=`<div class="sec"><div class="due-h"><h2>ต้องจ่ายเร็วๆ นี้</h2><small class="muted">รวม <b class="num">${baht(tot)}</b> · <button class="linkbtn" data-act="tab" data-v="debt">ดูทั้งหมด</button></small></div><div class="list">${due.slice(0,3).map(x=>`<button class="li" data-act="${x.act}" data-id="${x.id}"><span class="ic" style="background:var(--peach-soft);color:var(--peach)">${x.days<0?'!':x.days}</span><span class="t"><b>${esc(x.name)}</b><span>${x.days<0?'เลยกำหนด '+(-x.days)+' วัน':x.days===0?'ครบกำหนดวันนี้':'อีก '+x.days+' วัน · '+fmtDate(x.date)}</span></span><span class="amt num">${baht(x.amt)}</span></button>`).join('')}</div>${due.length>3?`<p class="hint" style="margin:0">และอีก ${due.length-3} รายการ</p>`:''}</div>`}
+  const pend=pendingRecur();
+  if(pend.length&&cur)h+=`<div class="sec"><div class="card row between"><span><b>รายการประจำเดือนนี้ ${pend.length} รายการ</b><br><span class="small muted">${esc(pend.map(r=>CAT[r.cat]?.l).slice(0,3).join(', '))}${pend.length>3?' …':''}</span></span><button class="btn sm green" data-act="postRecur">ลงทั้งหมด</button></div></div>`;
+  /* 5) ล่าสุด รายวัน */
+  h+=dayGroupsHTML();
+  /* 6) รายละเอียดเพิ่มเติม (พับไว้) */
+  let more='';
+  if(inc>0)more+=`<div class="sec"><div class="sec-h"><h2>งบเดือนนี้</h2><small>${esc(PLANS[S.meta.planKey]?.l||'')} · <button class="linkbtn" data-act="goPlan">ปรับ</button></small></div><div class="card stack">${GK.filter(g=>num(S.meta.plan[g])>0||a.grp[g]>0).map(g=>{const p=planAmt(g,a),v=a.grp[g];return`<button class="grp grpbtn" data-act="drillG" data-v="${g}"><div class="top"><span class="row" style="gap:8px"><i class="dot" style="background:${GROUPS[g].c}"></i>${GROUPS[g].l} <span class="muted small">${num(S.meta.plan[g])}%</span></span><span class="num small"><b>${money(v)}</b> / ${money(p)} ›</span></div>${bar(v,p,GROUPS[g].c)}</button>`}).join('')}</div></div>`;
+  if(L.length)more+=`<div class="sec"><h2>เช็กสุขภาพการเงิน</h2>${L.map(x=>`<div class="ins ${x.lv}"><div><b>${esc(x.t)}</b><p>${esc(x.b)}</p>${x.act?`<p><button class="linkbtn" data-act="${x.act}">ทำเลย →</button></p>`:''}</div></div>`).join('')}</div>`;
+  try{more+=styleCard()}catch(e){}
+  if(more)h+=`<div class="sec"><details class="hmore" ${S.homeMore?'open':''}><summary class="card"><span>งบตามกลุ่ม และคำแนะนำ${L.length?` <span class="chip">${L.length}</span>`:''}</span><span class="chev">›</span></summary>${more}</details></div>`;
+  h+=`<div class="sec"><p class="hint" style="text-align:center">ถั่วงอก Money v${typeof APP_V!=='undefined'?APP_V:''}</p></div>`;
+  return h;
+}
+document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('hmore'))S.homeMore=e.target.open},true);
+{const oldHome=renderHome;renderHome=function(){try{return homeV31()}catch(e){console.error(e);return oldHome()}}}
 </script>
 <script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body></html>
